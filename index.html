@@ -1,36 +1,48 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#065f46">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
 <title>Room Calculator</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
-*{box-sizing:border-box}
-body{margin:0;font-family:system-ui,sans-serif;background:#f3f4f6;color:#111;padding-bottom:70px}
-header{background:#0f766e;color:#fff;padding:14px;font-weight:700;font-size:18px}
-main{padding:12px}
-.card{background:#fff;border-radius:12px;padding:12px;margin-bottom:10px;box-shadow:0 1px 3px #0002}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,sans-serif;color:#0f172a;min-height:100vh;background:linear-gradient(160deg,#d1fae5 0%,#a7f3d0 35%,#99f6e4 65%,#bae6fd 100%) fixed;padding-bottom:90px}
+header{padding:18px 16px 6px;font-weight:800;font-size:22px;color:#064e3b;letter-spacing:.3px}
+main{padding:8px 14px}
+.card{background:rgba(255,255,255,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.7);border-radius:18px;padding:14px;margin-bottom:12px;box-shadow:0 6px 20px rgba(6,95,70,.12)}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
-input,select,button{font:inherit;padding:10px;border-radius:8px;border:1px solid #ccc;width:100%;margin:4px 0}
-button{background:#0f766e;color:#fff;border:0;font-weight:700}
-button.red{background:#dc2626;width:auto;padding:4px 10px}
-button.gray{background:#6b7280}
+.fundbox{display:flex;gap:10px;margin-bottom:12px}
+.fund{flex:1;border-radius:18px;padding:14px;color:#fff;box-shadow:0 8px 22px rgba(6,95,70,.25)}
+.fund.room{background:linear-gradient(135deg,#047857,#0d9488)}
+.fund.wash{background:linear-gradient(135deg,#0369a1,#0891b2)}
+.fund small{color:#ffffffcc}
+.fund .big{font-size:22px;font-weight:800;margin-top:2px}
+input,select,button{font:inherit;padding:12px;border-radius:12px;border:1px solid rgba(15,23,42,.15);width:100%;margin:4px 0;background:rgba(255,255,255,.8)}
+button{background:linear-gradient(135deg,#047857,#0d9488);color:#fff;border:0;font-weight:700}
+button.red{background:#dc2626;width:auto;padding:6px 12px}
+button.gray{background:#64748b}
 button.wa{background:#16a34a}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #ddd}
-nav button{background:none;color:#444;border-radius:0;margin:0;border:0;font-size:13px}
-nav button.on{color:#0f766e;border-top:3px solid #0f766e}
-.big{font-size:22px;font-weight:700}
-.g{color:#16a34a}.r{color:#dc2626}
-small{color:#666}
-.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-left:6px}
+button.blue{background:linear-gradient(135deg,#0369a1,#0891b2)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:rgba(255,255,255,.7);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid rgba(255,255,255,.8);padding-bottom:env(safe-area-inset-bottom)}
+nav button{background:none;color:#475569;border-radius:0;margin:0;border:0;font-size:12px;padding:14px 4px}
+nav button.on{color:#047857;border-top:3px solid #047857}
+.big{font-size:22px;font-weight:800}
+.g{color:#059669}.r{color:#dc2626}
+small{color:#475569}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-left:8px}
 .dot.g{background:#16a34a}.dot.r{background:#dc2626}
 .two{display:flex;gap:6px}
 .two input:first-child{flex:2}.two input:last-child{flex:1}
 .chk{display:flex;align-items:center;gap:8px;padding:6px 0}
 .chk input{width:22px;height:22px;margin:0}
 .chk span{flex:1}
-.modal{position:fixed;inset:0;background:#0008;display:flex;align-items:flex-end;z-index:9}
-.sheet{background:#fff;width:100%;max-height:90vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px}
+.fab{position:fixed;right:18px;bottom:82px;width:60px;height:60px;border-radius:50%;font-size:32px;line-height:1;padding:0;box-shadow:0 8px 22px rgba(6,95,70,.4);z-index:5}
+.modal{position:fixed;inset:0;background:#0f172a66;backdrop-filter:blur(3px);display:flex;align-items:flex-end;z-index:9}
+.sheet{background:rgba(255,255,255,.92);backdrop-filter:blur(18px);width:100%;max-height:92vh;overflow:auto;border-radius:24px 24px 0 0;padding:16px}
 #rc{position:fixed;left:-9999px;top:0;width:700px;background:#fff;padding:24px;color:#000}
 #rc table{width:100%;border-collapse:collapse;margin:8px 0}
 #rc th,#rc td{border:1px solid #999;padding:6px;text-align:left;font-size:14px}
@@ -38,16 +50,18 @@ small{color:#666}
 #rc h2,#rc h3{margin:8px 0}
 .nb{background:#fef9c3;border:1px solid #ca8a04;padding:8px;margin-top:10px}
 </style></head><body>
-<header>🏠 Room Calculator</header>
+<header>Room Calculator</header>
 <main id="app"></main>
+<button class="fab" id="fab" onclick="openPlus()">+</button>
 <nav id="nav"></nav>
 <div id="rc"></div>
 <div id="modal"></div>
 <script>
 const $=s=>document.querySelector(s);
-let S=JSON.parse(localStorage.getItem('rcalc')||'null')||{members:[],bills:[],pays:[],rcpt:0};
+let S=JSON.parse(localStorage.getItem('rcalc3')||'null')||JSON.parse(localStorage.getItem('rcalc')||'null')||{members:[],bills:[],pays:[],rcpt:0};
+S.exps=S.exps||[];S.items=S.items||[];S.bills.forEach(b=>{b.fund=b.fund||'none'});
 let tab='home';
-const save=()=>localStorage.setItem('rcalc',JSON.stringify(S));
+const save=()=>localStorage.setItem('rcalc3',JSON.stringify(S));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const today=()=>new Date().toISOString().slice(0,10);
 const tk=n=>'Tk '+(Math.round(n*100)/100).toLocaleString('en-IN');
@@ -55,114 +69,140 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const sum=a=>a.reduce((x,y)=>x+y,0);
 const mem=id=>S.members.find(m=>m.id==id);
 const billsTotal=()=>sum(S.bills.map(b=>b.amount));
+const FN={room:'Room Fund',wash:'Washroom Fund'};
 
-// Each payment stores: member, total paid, date, and the bills ticked with their price at that time.
-// split = [{name, amount}] that were deducted; extra = paid - sum(split) goes to room fund.
+// A payment stores which bills were ticked with their price and fund at that time.
+// split = [{bid,name,amount,fund}] ; extra = paid minus ticked bills, goes to Room Fund.
 const paidTotal=m=>sum(S.pays.filter(p=>p.mem==m).map(p=>p.amount));
 const fundOf=m=>sum(S.pays.filter(p=>p.mem==m).map(p=>p.extra));
-const fundTotal=()=>sum(S.members.map(m=>fundOf(m.id)));
 
-// A member is green when the latest payment covers every bill that exists now.
+// Money that came IN to a fund = ticked bills routed to that fund, plus extra for Room Fund.
+function fundIn(f){
+  let t=0;
+  S.pays.forEach(p=>{
+    p.split.forEach(x=>{ if((x.fund||'none')==f) t+=x.amount; });
+    if(f=='room') t+=p.extra;
+  });
+  return t;
+}
+const fundOut=f=>sum(S.exps.filter(e=>e.fund==f).map(e=>e.total));
+const fundBal=f=>fundIn(f)-fundOut(f);
+
+// Green when the latest payment covers every bill that exists now.
 function isPaid(m){
   if(!S.bills.length) return false;
   const last=S.pays.filter(p=>p.mem==m).slice(-1)[0];
   if(!last) return false;
   return S.bills.every(b=>last.split.some(x=>x.bid==b.id));
 }
-const TABS=[['home','Home'],['bills','Bills'],['fund','Room Fund'],['rec','Receipts'],['set','Setup']];
-function render(){
-  $('#nav').innerHTML=TABS.map(t=>`<button class="${tab==t[0]?'on':''}" onclick="tab='${t[0]}';render()">${t[1]}</button>`).join('');
-  $('#app').innerHTML=({home:vHome,bills:vBills,fund:vFund,rec:vRec,set:vSet})[tab]();
+const $=s=>document.querySelector(s);
+let S=JSON.parse(localStorage.getItem('rcalc3')||'null')||JSON.parse(localStorage.getItem('rcalc')||'null')||{members:[],bills:[],pays:[],rcpt:0};
+S.exps=S.exps||[];S.items=S.items||[];S.bills.forEach(b=>{b.fund=b.fund||'none'});
+let tab='home';
+const save=()=>localStorage.setItem('rcalc3',JSON.stringify(S));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const today=()=>new Date().toISOString().slice(0,10);
+const tk=n=>'Tk '+(Math.round(n*100)/100).toLocaleString('en-IN');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const sum=a=>a.reduce((x,y)=>x+y,0);
+const mem=id=>S.members.find(m=>m.id==id);
+const billsTotal=()=>sum(S.bills.map(b=>b.amount));
+const FN={room:'Room Fund',wash:'Washroom Fund'};
+
+// A payment stores which bills were ticked with their price and fund at that time.
+// split = [{bid,name,amount,fund}] ; extra = paid minus ticked bills, goes to Room Fund.
+const paidTotal=m=>sum(S.pays.filter(p=>p.mem==m).map(p=>p.amount));
+const fundOf=m=>sum(S.pays.filter(p=>p.mem==m).map(p=>p.extra));
+
+// Money that came IN to a fund = ticked bills routed to that fund, plus extra for Room Fund.
+function fundIn(f){
+  let t=0;
+  S.pays.forEach(p=>{
+    p.split.forEach(x=>{ if((x.fund||'none')==f) t+=x.amount; });
+    if(f=='room') t+=p.extra;
+  });
+  return t;
+}
+const fundOut=f=>sum(S.exps.filter(e=>e.fund==f).map(e=>e.total));
+const fundBal=f=>fundIn(f)-fundOut(f);
+
+// Green when the latest payment covers every bill that exists now.
+function isPaid(m){
+  if(!S.bills.length) return false;
+  const last=S.pays.filter(p=>p.mem==m).slice(-1)[0];
+  if(!last) return false;
+  return S.bills.every(b=>last.split.some(x=>x.bid==b.id));
+}
+function vFund(f){
+  const ex=S.exps.filter(e=>e.fund==f).slice().reverse();
+  return `<div class="fund ${f}" style="margin-bottom:12px"><small>${FN[f]} balance</small><div class="big">${tk(fundBal(f))}</div>
+  <div class="row"><small>In: ${tk(fundIn(f))}</small><small>Spent: ${tk(fundOut(f))}</small></div></div>
+  <button class="${f=='wash'?'blue':''}" onclick="openExp('${f}')">+ Add expense from ${FN[f]}</button>`+
+  (f=='room'?`<div class="card" style="margin-top:10px"><b>Member contributions</b>`+
+   S.members.map(m=>`<div class="row"><span>${esc(m.name)}</span><b>${tk(fundOf(m.id))}</b></div>`).join('')+'</div>':'')+
+  `<div class="card" style="margin-top:10px"><b>Expenses</b>`+
+  (ex.length?ex.map(e=>`<div class="row" onclick="showExpRec('${e.id}')" style="padding:8px 0"><span>${e.date}<br><small>${esc(e.lines.map(l=>l.name).join(', '))}</small></span><b class="r">- ${tk(e.total)}</b></div>`).join(''):'<br><small>No expenses yet.</small>')+'</div>';
 }
 
-function vHome(){
-  if(!S.members.length) return '<div class="card">First go to Setup and add members. Then add bills in the Bills tab.</div>';
-  return `<div class="card"><small>Total room fund</small><div class="big g">${tk(fundTotal())}</div>
-  <small>Monthly bills per member</small><div class="big">${tk(billsTotal())}</div></div>`+
-  S.members.map(m=>`<div class="card" onclick="openPay('${m.id}')"><div class="row">
-  <b>${esc(m.name)}<span class="dot ${isPaid(m.id)?'g':'r'}"></span></b>
-  <span>Fund: <b>${tk(fundOf(m.id))}</b></span></div></div>`).join('')+
-  '<small>Tap a member to record a payment.</small>';
+// Expense popup: pick saved items or type new ones, each with a price.
+let expLines=[];
+function openExp(f){
+  expLines=[];
+  drawExp(f);
+}
+function drawExp(f){
+  const total=sum(expLines.map(l=>l.amount));
+  $('#modal').innerHTML=`<div class="modal"><div class="sheet"><b>New expense from ${FN[f]}</b>
+  <input id="ed" type="date" value="${today()}">
+  ${S.items.length?`<small>Saved items (tap to add)</small><div>`+S.items.map(i=>`<button class="gray" style="width:auto;padding:6px 12px;margin:3px" onclick="addSaved('${f}','${i.id}')">${esc(i.name)} ${tk(i.amount)}</button>`).join('')+'</div>':''}
+  <small>Or type an item</small>
+  <div class="two"><input id="en" placeholder="Item (e.g. Hand wash)"><input id="ea" type="number" placeholder="Tk"></div>
+  <label class="chk"><input type="checkbox" id="es"><span>Save this item for next time</span></label>
+  <button class="gray" onclick="addLine('${f}')">Add item to list</button>
+  <div class="card"><b>Items</b>`+
+  (expLines.length?expLines.map((l,i)=>`<div class="row"><span>${esc(l.name)}</span><span>${tk(l.amount)} <button class="red" onclick="expLines.splice(${i},1);drawExp('${f}')">x</button></span></div>`).join(''):'<br><small>Nothing added yet.</small>')+
+  `<hr><div class="row"><b>Total</b><b>${tk(total)}</b></div>
+  <div class="row"><small>Balance now</small><small>${tk(fundBal(f))}</small></div>
+  <div class="row"><small>Balance after</small><small class="${fundBal(f)-total<0?'r':''}">${tk(fundBal(f)-total)}</small></div></div>
+  <button onclick="saveExp('${f}')">Save expense and make receipt</button>
+  <button class="gray" onclick="closeM()">Cancel</button></div></div>`;
+}
+function addSaved(f,id){const i=S.items.find(x=>x.id==id);expLines.push({name:i.name,amount:i.amount});drawExp(f);}
+function addLine(f){
+  const n=$('#en').value.trim(),a=+$('#ea').value;
+  if(!n||!(a>0)) return alert('Enter item name and price');
+  expLines.push({name:n,amount:a});
+  if($('#es').checked&&!S.items.some(i=>i.name.toLowerCase()==n.toLowerCase())) {S.items.push({id:uid(),name:n,amount:a});save();}
+  drawExp(f);
+}
+function saveExp(f){
+  if(!expLines.length) return alert('Add at least one item');
+  const e={id:uid(),no:++S.rcpt,fund:f,date:$('#ed').value||today(),lines:expLines.slice(),total:sum(expLines.map(l=>l.amount))};
+  S.exps.push(e);save();closeM();render();showExpRec(e.id);
 }
 
-function vBills(){
-  return `<div class="card"><b>Bills (what each member pays for)</b>
-  <div class="two"><input id="bn" placeholder="Bill name (e.g. Mess)"><input id="ba" type="number" placeholder="Tk"></div>
-  <button onclick="addBill()">+ Add bill</button></div>`+
-  S.bills.map(b=>`<div class="card row"><span><b>${esc(b.name)}</b></span>
-  <span><input style="width:90px" type="number" value="${b.amount}" onchange="editBill('${b.id}',this.value)">
-  <button class="red" onclick="delBill('${b.id}')">x</button></span></div>`).join('')+
-  `<div class="card row"><b>Total</b><b>${tk(billsTotal())}</b></div>
-  <small>Changing a price only affects new payments. Old receipts stay as they were.</small>`;
-}
-function addBill(){
-  const n=$('#bn').value.trim(),a=+$('#ba').value;
-  if(!n||!(a>=0)) return alert('Enter bill name and amount');
-  S.bills.push({id:uid(),name:n,amount:a});save();render();
-}
-function editBill(id,v){const b=S.bills.find(x=>x.id==id);b.amount=+v||0;save();render();}
-function delBill(id){if(!confirm('Delete this bill?'))return;S.bills=S.bills.filter(b=>b.id!=id);save();render();}
-
-function vFund(){
-  return `<div class="card"><small>Total room fund</small><div class="big g">${tk(fundTotal())}</div></div>`+
-  S.members.map(m=>`<div class="card row"><span>${esc(m.name)}</span><b>${tk(fundOf(m.id))}</b></div>`).join('');
-}
-
-function vSet(){
-  return `<div class="card"><b>Add member</b>
-  <input id="nm" placeholder="Member name">
-  <input id="nw" type="tel" placeholder="WhatsApp number with country code, e.g. 8801XXXXXXXXX">
-  <button onclick="addM()">Add member</button></div>`+
-  S.members.map(m=>`<div class="card row"><span><b>${esc(m.name)}</b><br><small>${esc(m.wa||'no number')}</small></span>
-  <button class="red" onclick="delM('${m.id}')">x</button></div>`).join('')+
-  `<div class="card"><b>Backup</b>
-  <button onclick="exportJ()">Save backup file</button>
-  <input type="file" id="imp" accept=".json" onchange="importJ(this)"></div>`;
-}
-function addM(){
-  const n=$('#nm').value.trim();if(!n)return;
-  S.members.push({id:uid(),name:n,wa:$('#nw').value.replace(/\D/g,'')});save();render();
-}
-function delM(id){
-  if(!confirm('Deleting a member also deletes their payments. Sure?'))return;
-  S.members=S.members.filter(m=>m.id!=id);S.pays=S.pays.filter(p=>p.mem!=id);save();render();
-}
-async function exportJ(){
-  const blob=new Blob([JSON.stringify(S)],{type:'application/json'});
-  const name='room-calculator-backup-'+today()+'.json';
-  if(window.showSaveFilePicker){
-    try{const h=await showSaveFilePicker({suggestedName:name});const w=await h.createWritable();await w.write(blob);await w.close();return;}catch(e){if(e.name=='AbortError')return;}
-  }
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
-}
-function importJ(el){
-  const f=el.files[0];if(!f)return;
-  const r=new FileReader();
-  r.onload=()=>{try{S=JSON.parse(r.result);save();render();alert('Restored')}catch(e){alert('Invalid file')}};
-  r.readAsText(f);
-}
+// Member payment popup
 function openPay(mid){
   const m=mem(mid);
-  if(!S.bills.length) return alert('Add bills first in the Bills tab');
+  if(!S.bills.length) return alert('Add bills first with the + button');
   $('#modal').innerHTML=`<div class="modal"><div class="sheet">
   <b>${esc(m.name)}: new payment</b>
   <input id="pa" type="number" placeholder="Total amount paid (Tk)" oninput="calcPreview()">
   <input id="pd" type="date" value="${today()}">
   <small>Tick what this payment covers (prices as they are today)</small>
-  ${S.bills.map(b=>`<label class="chk"><input type="checkbox" class="bt" value="${b.id}" checked onchange="calcPreview()"><span>${esc(b.name)}</span><b>${tk(b.amount)}</b></label>`).join('')}
+  ${S.bills.map(b=>`<label class="chk"><input type="checkbox" class="bt" value="${b.id}" checked onchange="calcPreview()"><span>${esc(b.name)}${b.fund!='none'?' <small>('+FN[b.fund]+')</small>':''}</span><b>${tk(b.amount)}</b></label>`).join('')}
   <div class="card" id="pv"></div>
   <button onclick="savePay('${mid}')">Save and make receipt</button>
   <button class="gray" onclick="closeM()">Cancel</button>
   </div></div>`;
   calcPreview();
 }
-function closeM(){$('#modal').innerHTML='';}
 function ticked(){return [...document.querySelectorAll('.bt:checked')].map(c=>S.bills.find(b=>b.id==c.value));}
 function calcPreview(){
   const paid=+$('#pa').value||0,t=sum(ticked().map(b=>b.amount));
   const extra=paid-t;
   $('#pv').innerHTML=`<div class="row"><span>Selected bills</span><b>${tk(t)}</b></div>`+
-  (extra>=0?`<div class="row"><span>Goes to room fund</span><b class="g">${tk(extra)}</b></div>`
+  (extra>=0?`<div class="row"><span>Extra goes to Room Fund</span><b class="g">${tk(extra)}</b></div>`
   :`<div class="row"><span>Still short</span><b class="r">${tk(-extra)}</b></div>`);
 }
 function savePay(mid){
@@ -172,14 +212,16 @@ function savePay(mid){
   if(!sel.length) return alert('Tick at least one bill');
   const t=sum(sel.map(b=>b.amount));
   const p={id:uid(),no:++S.rcpt,mem:mid,amount:paid,date:$('#pd').value||today(),
-    split:sel.map(b=>({bid:b.id,name:b.name,amount:b.amount})),extra:Math.max(0,paid-t),short:Math.max(0,t-paid)};
+    split:sel.map(b=>({bid:b.id,name:b.name,amount:b.amount,fund:b.fund||'none'})),extra:Math.max(0,paid-t),short:Math.max(0,t-paid)};
   S.pays.push(p);save();closeM();render();showRec(p.id);
 }
-
 function vRec(){
-  if(!S.pays.length) return '<div class="card">No payments yet.</div>';
-  return S.pays.slice().reverse().map(p=>`<div class="card row" onclick="showRec('${p.id}')">
-  <span><b>#${p.no} ${esc((mem(p.mem)||{name:'?'}).name)}</b><br><small>${p.date}</small></span><b>${tk(p.amount)}</b></div>`).join('');
+  const all=[...S.pays.map(p=>({k:'p',id:p.id,no:p.no,date:p.date,label:(mem(p.mem)||{name:'?'}).name,amt:p.amount,sign:'+'})),
+             ...S.exps.map(e=>({k:'e',id:e.id,no:e.no,date:e.date,label:FN[e.fund]+' expense',amt:e.total,sign:'-'}))]
+             .sort((a,b)=>b.no-a.no);
+  if(!all.length) return '<div class="card">No receipts yet.</div>';
+  return all.map(r=>`<div class="card row" onclick="${r.k=='p'?'showRec':'showExpRec'}('${r.id}')">
+  <span><b>#${r.no} ${esc(r.label)}</b><br><small>${r.date}</small></span><b class="${r.sign=='-'?'r':'g'}">${r.sign} ${tk(r.amt)}</b></div>`).join('');
 }
 
 function recHTML(p){
@@ -187,23 +229,37 @@ function recHTML(p){
   return `<h2 style="text-align:center">Room Calculator Receipt #${p.no}</h2>
   <p>Name: <b>${esc(m.name)}</b><br>Date: ${p.date}<br>Amount received: <b>${tk(p.amount)}</b></p>
   <h3>Deducted for</h3><table><tr><th>Bill</th><th>Amount</th></tr>`+
-  p.split.map(x=>`<tr><td>${esc(x.name)}</td><td>${tk(x.amount)}</td></tr>`).join('')+
+  p.split.map(x=>`<tr><td>${esc(x.name)}${x.fund&&x.fund!='none'?' ('+FN[x.fund]+')':''}</td><td>${tk(x.amount)}</td></tr>`).join('')+
   `<tr><th>Total bills</th><th>${tk(sum(p.split.map(x=>x.amount)))}</th></tr></table>`+
-  (p.extra?`<p>Added to your room fund: <b>${tk(p.extra)}</b></p>`:'')+
+  (p.extra?`<p>Added to your Room Fund share: <b>${tk(p.extra)}</b></p>`:'')+
   (p.short?`<p style="color:#b91c1c">Short by: <b>${tk(p.short)}</b></p>`:'')+
-  `<div class="nb"><b>N.B.</b><br>Your room fund contribution: <b>${tk(fundOf(p.mem))}</b><br>Total room fund: <b>${tk(fundTotal())}</b></div>`;
+  `<div class="nb"><b>N.B.</b><br>Your Room Fund contribution: <b>${tk(fundOf(p.mem))}</b><br>Total Room Fund: <b>${tk(fundBal('room'))}</b><br>Total Washroom Fund: <b>${tk(fundBal('wash'))}</b></div>`;
+}
+function expHTML(e){
+  return `<h2 style="text-align:center">${FN[e.fund]} Expense Receipt #${e.no}</h2>
+  <p>Date: ${e.date}</p><table><tr><th>Item</th><th>Price</th></tr>`+
+  e.lines.map(l=>`<tr><td>${esc(l.name)}</td><td>${tk(l.amount)}</td></tr>`).join('')+
+  `<tr><th>Total spent</th><th>${tk(e.total)}</th></tr></table>
+  <div class="nb"><b>${FN[e.fund]}</b><br>Total collected: <b>${tk(fundIn(e.fund))}</b><br>Total spent: <b>${tk(fundOut(e.fund))}</b><br>Remaining: <b>${tk(fundBal(e.fund))}</b></div>`;
 }
 
 function showRec(id){
   const p=S.pays.find(x=>x.id==id);
   $('#modal').innerHTML=`<div class="modal"><div class="sheet"><div class="card">${recHTML(p)}</div>
-  <button class="wa" onclick="sendWA('${id}')">Send on WhatsApp</button>
-  <button onclick="sharePDF('${id}')">Share or save PDF</button>
+  <button class="wa" onclick="sendWA('p','${id}')">Send on WhatsApp</button>
+  <button onclick="sharePDF('p','${id}')">Share or save PDF</button>
+  <button class="gray" onclick="closeM()">Close</button></div></div>`;
+}
+function showExpRec(id){
+  const e=S.exps.find(x=>x.id==id);
+  $('#modal').innerHTML=`<div class="modal"><div class="sheet"><div class="card">${expHTML(e)}</div>
+  <button class="wa" onclick="sendWA('e','${id}')">Share on WhatsApp</button>
+  <button onclick="sharePDF('e','${id}')">Share or save PDF</button>
   <button class="gray" onclick="closeM()">Close</button></div></div>`;
 }
 
-async function makePDF(p){
-  $('#rc').innerHTML=recHTML(p);
+async function makePDF(html){
+  $('#rc').innerHTML=html;
   const canvas=await html2canvas($('#rc'),{scale:2,backgroundColor:'#fff'});
   const {jsPDF}=window.jspdf;
   const pdf=new jsPDF('p','mm','a4');
@@ -211,28 +267,30 @@ async function makePDF(p){
   pdf.addImage(canvas.toDataURL('image/jpeg',0.92),'JPEG',0,0,w,Math.min(h,297));
   return pdf;
 }
-async function sharePDF(id){
-  const p=S.pays.find(x=>x.id==id),m=mem(p.mem)||{name:'member'};
-  const pdf=await makePDF(p);
-  const name='receipt-'+p.no+'-'+m.name.replace(/\s+/g,'-')+'.pdf';
-  const file=new File([pdf.output('blob')],name,{type:'application/pdf'});
-  if(navigator.canShare&&navigator.canShare({files:[file]})){
-    try{await navigator.share({files:[file],title:name});return;}catch(e){if(e.name=='AbortError')return;}
-  }
-  pdf.save(name);
+function recInfo(kind,id){
+  if(kind=='p'){const p=S.pays.find(x=>x.id==id);return {html:recHTML(p),name:'receipt-'+p.no+'-'+((mem(p.mem)||{name:'member'}).name).replace(/\s+/g,'-')+'.pdf',wa:(mem(p.mem)||{}).wa,
+    txt:'Receipt #'+p.no+': '+tk(p.amount)+' received. Your Room Fund: '+tk(fundOf(p.mem))+'. Total Room Fund: '+tk(fundBal('room'))};}
+  const e=S.exps.find(x=>x.id==id);
+  return {html:expHTML(e),name:'expense-'+e.no+'.pdf',wa:'',txt:FN[e.fund]+' expense #'+e.no+': '+tk(e.total)+' spent. Remaining: '+tk(fundBal(e.fund))};
 }
-async function sendWA(id){
-  const p=S.pays.find(x=>x.id==id),m=mem(p.mem)||{};
-  if(!m.wa) return alert('No WhatsApp number saved for this member. Add it in Setup.');
-  const pdf=await makePDF(p);
-  const name='receipt-'+p.no+'.pdf';
-  const file=new File([pdf.output('blob')],name,{type:'application/pdf'});
+async function sharePDF(kind,id){
+  const r=recInfo(kind,id),pdf=await makePDF(r.html);
+  const file=new File([pdf.output('blob')],r.name,{type:'application/pdf'});
   if(navigator.canShare&&navigator.canShare({files:[file]})){
-    try{await navigator.share({files:[file],title:name,text:'Room Calculator receipt #'+p.no});return;}catch(e){if(e.name=='AbortError')return;}
+    try{await navigator.share({files:[file],title:r.name});return;}catch(e){if(e.name=='AbortError')return;}
   }
-  pdf.save(name);
-  const txt='Receipt #'+p.no+': '+tk(p.amount)+' received. Your room fund: '+tk(fundOf(p.mem))+'. Total room fund: '+tk(fundTotal());
-  window.open('https://wa.me/'+m.wa+'?text='+encodeURIComponent(txt),'_blank');
+  pdf.save(r.name);
+}
+async function sendWA(kind,id){
+  const r=recInfo(kind,id);
+  if(kind=='p'&&!r.wa) return alert('No WhatsApp number saved for this member. Add the member again with a number.');
+  const pdf=await makePDF(r.html);
+  const file=new File([pdf.output('blob')],r.name,{type:'application/pdf'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title:r.name,text:r.txt});return;}catch(e){if(e.name=='AbortError')return;}
+  }
+  pdf.save(r.name);
+  window.open('https://wa.me/'+(r.wa||'')+'?text='+encodeURIComponent(r.txt),'_blank');
 }
 
 render();
