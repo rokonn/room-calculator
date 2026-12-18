@@ -1,13 +1,12 @@
 <!DOCTYPE html>
-<html lang="bn"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Room Calculator</title>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:'Noto Sans Bengali',sans-serif;background:#f3f4f6;color:#111;padding-bottom:70px}
+body{margin:0;font-family:system-ui,sans-serif;background:#f3f4f6;color:#111;padding-bottom:70px}
 header{background:#0f766e;color:#fff;padding:14px;font-weight:700;font-size:18px}
 main{padding:12px}
 .card{background:#fff;border-radius:12px;padding:12px;margin-bottom:10px;box-shadow:0 1px 3px #0002}
@@ -16,179 +15,224 @@ input,select,button{font:inherit;padding:10px;border-radius:8px;border:1px solid
 button{background:#0f766e;color:#fff;border:0;font-weight:700}
 button.red{background:#dc2626;width:auto;padding:4px 10px}
 button.gray{background:#6b7280}
+button.wa{background:#16a34a}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #ddd}
 nav button{background:none;color:#444;border-radius:0;margin:0;border:0;font-size:13px}
 nav button.on{color:#0f766e;border-top:3px solid #0f766e}
 .big{font-size:22px;font-weight:700}
 .g{color:#16a34a}.r{color:#dc2626}
 small{color:#666}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-left:6px}
+.dot.g{background:#16a34a}.dot.r{background:#dc2626}
+.two{display:flex;gap:6px}
+.two input:first-child{flex:2}.two input:last-child{flex:1}
+.chk{display:flex;align-items:center;gap:8px;padding:6px 0}
+.chk input{width:22px;height:22px;margin:0}
+.chk span{flex:1}
+.modal{position:fixed;inset:0;background:#0008;display:flex;align-items:flex-end;z-index:9}
+.sheet{background:#fff;width:100%;max-height:90vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px}
 #rc{position:fixed;left:-9999px;top:0;width:700px;background:#fff;padding:24px;color:#000}
 #rc table{width:100%;border-collapse:collapse;margin:8px 0}
 #rc th,#rc td{border:1px solid #999;padding:6px;text-align:left;font-size:14px}
 #rc th{background:#e5e7eb}
 #rc h2,#rc h3{margin:8px 0}
+.nb{background:#fef9c3;border:1px solid #ca8a04;padding:8px;margin-top:10px}
 </style></head><body>
 <header>🏠 Room Calculator</header>
 <main id="app"></main>
 <nav id="nav"></nav>
 <div id="rc"></div>
+<div id="modal"></div>
 <script>
 const $=s=>document.querySelector(s);
-let S=JSON.parse(localStorage.getItem('hisab')||'null')||{members:[],cats:[],pays:[],exps:[]};
+let S=JSON.parse(localStorage.getItem('rcalc')||'null')||{members:[],bills:[],pays:[],rcpt:0};
 let tab='home';
-const save=()=>localStorage.setItem('hisab',JSON.stringify(S));
+const save=()=>localStorage.setItem('rcalc',JSON.stringify(S));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const today=()=>new Date().toISOString().slice(0,10);
-const tk=n=>'৳'+(Math.round(n*100)/100).toLocaleString('en-IN');
+const tk=n=>'Tk '+(Math.round(n*100)/100).toLocaleString('en-IN');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const mName=id=>(S.members.find(m=>m.id==id)||{name:'?'}).name;
-const cName=id=>(S.cats.find(c=>c.id==id)||{name:'?'}).name;
-const sum=a=>a.reduce((x,y)=>x+y.amount,0);
-const joma=c=>sum(S.pays.filter(p=>p.cat==c));
-const khoroch=c=>sum(S.exps.filter(e=>e.cat==c));
-const baki=c=>joma(c)-khoroch(c);
-const opts=(a)=>a.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
-const TABS=[['home','📊 Hisab'],['pay','➕ Joma'],['exp','💸 Khoroch'],['set','⚙️ Setup'],['rec','🧾 Roshid']];
+const sum=a=>a.reduce((x,y)=>x+y,0);
+const mem=id=>S.members.find(m=>m.id==id);
+const billsTotal=()=>sum(S.bills.map(b=>b.amount));
 
+// Each payment stores: member, total paid, date, and the bills ticked with their price at that time.
+// split = [{name, amount}] that were deducted; extra = paid - sum(split) goes to room fund.
+const paidTotal=m=>sum(S.pays.filter(p=>p.mem==m).map(p=>p.amount));
+const fundOf=m=>sum(S.pays.filter(p=>p.mem==m).map(p=>p.extra));
+const fundTotal=()=>sum(S.members.map(m=>fundOf(m.id)));
+
+// A member is green when the latest payment covers every bill that exists now.
+function isPaid(m){
+  if(!S.bills.length) return false;
+  const last=S.pays.filter(p=>p.mem==m).slice(-1)[0];
+  if(!last) return false;
+  return S.bills.every(b=>last.split.some(x=>x.bid==b.id));
+}
+const TABS=[['home','Home'],['bills','Bills'],['fund','Room Fund'],['rec','Receipts'],['set','Setup']];
 function render(){
   $('#nav').innerHTML=TABS.map(t=>`<button class="${tab==t[0]?'on':''}" onclick="tab='${t[0]}';render()">${t[1]}</button>`).join('');
-  $('#app').innerHTML=({home:vHome,pay:vPay,exp:vExp,set:vSet,rec:vRec})[tab]();
+  $('#app').innerHTML=({home:vHome,bills:vBills,fund:vFund,rec:vRec,set:vSet})[tab]();
 }
 
 function vHome(){
-  if(!S.cats.length) return '<div class="card">Age <b>Setup</b> e giye member ar khat add koro.</div>';
-  const tj=sum(S.pays),te=sum(S.exps);
-  return `<div class="card"><small>Mot joma</small><div class="big g">${tk(tj)}</div>
-  <small>Mot khoroch</small><div class="big r">${tk(te)}</div>
-  <small>Mot baki</small><div class="big">${tk(tj-te)}</div></div>`+
-  S.cats.map(c=>`<div class="card"><b>${esc(c.name)}</b>
-  <div class="row"><span>Joma</span><span class="g">${tk(joma(c.id))}</span></div>
-  <div class="row"><span>Khoroch</span><span class="r">${tk(khoroch(c.id))}</span></div>
-  <div class="row"><b>Baki (fund)</b><b>${tk(baki(c.id))}</b></div></div>`).join('');
+  if(!S.members.length) return '<div class="card">First go to Setup and add members. Then add bills in the Bills tab.</div>';
+  return `<div class="card"><small>Total room fund</small><div class="big g">${tk(fundTotal())}</div>
+  <small>Monthly bills per member</small><div class="big">${tk(billsTotal())}</div></div>`+
+  S.members.map(m=>`<div class="card" onclick="openPay('${m.id}')"><div class="row">
+  <b>${esc(m.name)}<span class="dot ${isPaid(m.id)?'g':'r'}"></span></b>
+  <span>Fund: <b>${tk(fundOf(m.id))}</b></span></div></div>`).join('')+
+  '<small>Tap a member to record a payment.</small>';
 }
 
-function vPay(){
-  if(!S.members.length||!S.cats.length) return '<div class="card">Age Setup e member ar khat add koro.</div>';
-  return `<div class="card"><b>Notun joma</b>
-  <select id="pm">${opts(S.members)}</select>
-  <select id="pc">${opts(S.cats)}</select>
-  <input id="pa" type="number" placeholder="Taka">
-  <input id="pd" type="date" value="${today()}">
-  <button onclick="addPay()">Joma korho</button></div>
-  <div class="card"><b>Shesh joma gulo</b>`+
-  S.pays.slice().reverse().slice(0,30).map(p=>`<div class="row"><span>${p.date}<br><small>${esc(mName(p.mem))} • ${esc(cName(p.cat))}</small></span><span>${tk(p.amount)} <button class="red" onclick="del('pays','${p.id}')">✕</button></span></div><hr>`).join('')+'</div>';
+function vBills(){
+  return `<div class="card"><b>Bills (what each member pays for)</b>
+  <div class="two"><input id="bn" placeholder="Bill name (e.g. Mess)"><input id="ba" type="number" placeholder="Tk"></div>
+  <button onclick="addBill()">+ Add bill</button></div>`+
+  S.bills.map(b=>`<div class="card row"><span><b>${esc(b.name)}</b></span>
+  <span><input style="width:90px" type="number" value="${b.amount}" onchange="editBill('${b.id}',this.value)">
+  <button class="red" onclick="delBill('${b.id}')">x</button></span></div>`).join('')+
+  `<div class="card row"><b>Total</b><b>${tk(billsTotal())}</b></div>
+  <small>Changing a price only affects new payments. Old receipts stay as they were.</small>`;
 }
-function addPay(){
-  const a=+$('#pa').value; if(!a||a<=0) return alert('Taka likho');
-  S.pays.push({id:uid(),mem:$('#pm').value,cat:$('#pc').value,amount:a,date:$('#pd').value||today()});
-  save();render();
+function addBill(){
+  const n=$('#bn').value.trim(),a=+$('#ba').value;
+  if(!n||!(a>=0)) return alert('Enter bill name and amount');
+  S.bills.push({id:uid(),name:n,amount:a});save();render();
 }
+function editBill(id,v){const b=S.bills.find(x=>x.id==id);b.amount=+v||0;save();render();}
+function delBill(id){if(!confirm('Delete this bill?'))return;S.bills=S.bills.filter(b=>b.id!=id);save();render();}
 
-function vExp(){
-  if(!S.cats.length) return '<div class="card">Age Setup e khat add koro.</div>';
-  return `<div class="card"><b>Notun khoroch</b>
-  <select id="ec">${opts(S.cats)}</select>
-  <input id="ea" type="number" placeholder="Taka">
-  <input id="en" placeholder="Ki babod (jemon: bazar, bill)">
-  <input id="ed" type="date" value="${today()}">
-  <button onclick="addExp()">Khoroch likho</button></div>
-  <div class="card"><b>Shesh khoroch gulo</b>`+
-  S.exps.slice().reverse().slice(0,30).map(e=>`<div class="row"><span>${e.date}<br><small>${esc(cName(e.cat))} • ${esc(e.note||'')}</small></span><span>${tk(e.amount)} <button class="red" onclick="del('exps','${e.id}')">✕</button></span></div><hr>`).join('')+'</div>';
+function vFund(){
+  return `<div class="card"><small>Total room fund</small><div class="big g">${tk(fundTotal())}</div></div>`+
+  S.members.map(m=>`<div class="card row"><span>${esc(m.name)}</span><b>${tk(fundOf(m.id))}</b></div>`).join('');
 }
-function addExp(){
-  const a=+$('#ea').value; if(!a||a<=0) return alert('Taka likho');
-  S.exps.push({id:uid(),cat:$('#ec').value,amount:a,note:$('#en').value,date:$('#ed').value||today()});
-  save();render();
-}
-
-function del(k,id){ if(!confirm('Sure?'))return; S[k]=S[k].filter(x=>x.id!=id); save(); render(); }
 
 function vSet(){
-  return `<div class="card"><b>Member</b>
-  <input id="nm" placeholder="Member er nam"><button onclick="addM()">Add member</button>`+
-  S.members.map(m=>`<div class="row"><span>${esc(m.name)}</span><button class="red" onclick="delM('${m.id}')">✕</button></div><hr>`).join('')+`</div>
-  <div class="card"><b>Khat (mess, boy, room fund, washroom fund...)</b>
-  <input id="nc" placeholder="Khat er nam"><button onclick="addC()">Add khat</button>`+
-  S.cats.map(c=>`<div class="row"><span>${esc(c.name)}</span><button class="red" onclick="delC('${c.id}')">✕</button></div><hr>`).join('')+`</div>
-  <div class="card"><b>Backup</b>
-  <button onclick="exportJ()">Backup download</button>
+  return `<div class="card"><b>Add member</b>
+  <input id="nm" placeholder="Member name">
+  <input id="nw" type="tel" placeholder="WhatsApp number with country code, e.g. 8801XXXXXXXXX">
+  <button onclick="addM()">Add member</button></div>`+
+  S.members.map(m=>`<div class="card row"><span><b>${esc(m.name)}</b><br><small>${esc(m.wa||'no number')}</small></span>
+  <button class="red" onclick="delM('${m.id}')">x</button></div>`).join('')+
+  `<div class="card"><b>Backup</b>
+  <button onclick="exportJ()">Save backup file</button>
   <input type="file" id="imp" accept=".json" onchange="importJ(this)"></div>`;
 }
-function addM(){const n=$('#nm').value.trim();if(!n)return;S.members.push({id:uid(),name:n});save();render();}
-function addC(){const n=$('#nc').value.trim();if(!n)return;S.cats.push({id:uid(),name:n});save();render();}
-function delM(id){if(!confirm('Member delete korle tar joma-o muche jabe. Sure?'))return;S.members=S.members.filter(x=>x.id!=id);S.pays=S.pays.filter(p=>p.mem!=id);save();render();}
-function delC(id){if(!confirm('Khat delete korle tar joma/khoroch-o muche jabe. Sure?'))return;S.cats=S.cats.filter(x=>x.id!=id);S.pays=S.pays.filter(p=>p.cat!=id);S.exps=S.exps.filter(e=>e.cat!=id);save();render();}
-function exportJ(){
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));
-  a.download='hisab-backup-'+today()+'.json';a.click();
+function addM(){
+  const n=$('#nm').value.trim();if(!n)return;
+  S.members.push({id:uid(),name:n,wa:$('#nw').value.replace(/\D/g,'')});save();render();
+}
+function delM(id){
+  if(!confirm('Deleting a member also deletes their payments. Sure?'))return;
+  S.members=S.members.filter(m=>m.id!=id);S.pays=S.pays.filter(p=>p.mem!=id);save();render();
+}
+async function exportJ(){
+  const blob=new Blob([JSON.stringify(S)],{type:'application/json'});
+  const name='room-calculator-backup-'+today()+'.json';
+  if(window.showSaveFilePicker){
+    try{const h=await showSaveFilePicker({suggestedName:name});const w=await h.createWritable();await w.write(blob);await w.close();return;}catch(e){if(e.name=='AbortError')return;}
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
 }
 function importJ(el){
   const f=el.files[0];if(!f)return;
   const r=new FileReader();
-  r.onload=()=>{try{S=JSON.parse(r.result);save();render();alert('Restore hoyeche')}catch(e){alert('File thik na')}};
+  r.onload=()=>{try{S=JSON.parse(r.result);save();render();alert('Restored')}catch(e){alert('Invalid file')}};
   r.readAsText(f);
+}
+function openPay(mid){
+  const m=mem(mid);
+  if(!S.bills.length) return alert('Add bills first in the Bills tab');
+  $('#modal').innerHTML=`<div class="modal"><div class="sheet">
+  <b>${esc(m.name)}: new payment</b>
+  <input id="pa" type="number" placeholder="Total amount paid (Tk)" oninput="calcPreview()">
+  <input id="pd" type="date" value="${today()}">
+  <small>Tick what this payment covers (prices as they are today)</small>
+  ${S.bills.map(b=>`<label class="chk"><input type="checkbox" class="bt" value="${b.id}" checked onchange="calcPreview()"><span>${esc(b.name)}</span><b>${tk(b.amount)}</b></label>`).join('')}
+  <div class="card" id="pv"></div>
+  <button onclick="savePay('${mid}')">Save and make receipt</button>
+  <button class="gray" onclick="closeM()">Cancel</button>
+  </div></div>`;
+  calcPreview();
+}
+function closeM(){$('#modal').innerHTML='';}
+function ticked(){return [...document.querySelectorAll('.bt:checked')].map(c=>S.bills.find(b=>b.id==c.value));}
+function calcPreview(){
+  const paid=+$('#pa').value||0,t=sum(ticked().map(b=>b.amount));
+  const extra=paid-t;
+  $('#pv').innerHTML=`<div class="row"><span>Selected bills</span><b>${tk(t)}</b></div>`+
+  (extra>=0?`<div class="row"><span>Goes to room fund</span><b class="g">${tk(extra)}</b></div>`
+  :`<div class="row"><span>Still short</span><b class="r">${tk(-extra)}</b></div>`);
+}
+function savePay(mid){
+  const paid=+$('#pa').value;
+  if(!(paid>0)) return alert('Enter the amount paid');
+  const sel=ticked();
+  if(!sel.length) return alert('Tick at least one bill');
+  const t=sum(sel.map(b=>b.amount));
+  const p={id:uid(),no:++S.rcpt,mem:mid,amount:paid,date:$('#pd').value||today(),
+    split:sel.map(b=>({bid:b.id,name:b.name,amount:b.amount})),extra:Math.max(0,paid-t),short:Math.max(0,t-paid)};
+  S.pays.push(p);save();closeM();render();showRec(p.id);
 }
 
 function vRec(){
-  if(!S.members.length) return '<div class="card">Age member add koro.</div>';
-  return `<div class="card"><b>Roshid PDF</b>
-  <small>Mash (khali rakhle shob somoy)</small>
-  <input id="rm" type="month">
-  <select id="rmem">${opts(S.members)}</select>
-  <button onclick="makeRec(false)">Ei member er roshid PDF</button>
-  <button class="gray" onclick="makeRec(true)">Shobar full report PDF</button></div>`;
+  if(!S.pays.length) return '<div class="card">No payments yet.</div>';
+  return S.pays.slice().reverse().map(p=>`<div class="card row" onclick="showRec('${p.id}')">
+  <span><b>#${p.no} ${esc((mem(p.mem)||{name:'?'}).name)}</b><br><small>${p.date}</small></span><b>${tk(p.amount)}</b></div>`).join('');
 }
 
-function fundTable(month){
-  return `<h3>Fund obostha (shob somoy porjonto)</h3><table><tr><th>Khat</th><th>Joma</th><th>Khoroch</th><th>Baki</th></tr>`+
-  S.cats.map(c=>`<tr><td>${esc(c.name)}</td><td>${tk(joma(c.id))}</td><td>${tk(khoroch(c.id))}</td><td><b>${tk(baki(c.id))}</b></td></tr>`).join('')+'</table>';
-}
-function expTable(month){
-  const e=S.exps.filter(x=>!month||x.date.startsWith(month)).sort((a,b)=>a.date<b.date?-1:1);
-  if(!e.length) return '';
-  return `<h3>Khoroch er talika</h3><table><tr><th>Tarikh</th><th>Khat</th><th>Bibaron</th><th>Taka</th></tr>`+
-  e.map(x=>`<tr><td>${x.date}</td><td>${esc(cName(x.cat))}</td><td>${esc(x.note||'')}</td><td>${tk(x.amount)}</td></tr>`).join('')+
-  `<tr><th colspan="3">Mot</th><th>${tk(sum(e))}</th></tr></table>`;
-}
-
-function buildRec(full,mid,month){
-  const head=`<h2 style="text-align:center">🏠 Room Calculator ${full?'Full Report':'Roshid'}</h2>
-  <p>Tarikh: ${today()} ${month?'• Mash: '+month:''}</p>`;
-  let body='';
-  if(full){
-    const P=S.pays.filter(p=>!month||p.date.startsWith(month));
-    body=`<h3>Member wise joma</h3><table><tr><th>Member</th>${S.cats.map(c=>`<th>${esc(c.name)}</th>`).join('')}<th>Mot</th></tr>`+
-    S.members.map(m=>{
-      const mp=P.filter(p=>p.mem==m.id);
-      return `<tr><td>${esc(m.name)}</td>${S.cats.map(c=>`<td>${tk(sum(mp.filter(p=>p.cat==c.id)))}</td>`).join('')}<td><b>${tk(sum(mp))}</b></td></tr>`;
-    }).join('')+'</table>';
-  } else {
-    const mp=S.pays.filter(p=>p.mem==mid&&(!month||p.date.startsWith(month))).sort((a,b)=>a.date<b.date?-1:1);
-    body=`<p><b>Nam: ${esc(mName(mid))}</b></p><h3>Tomar joma</h3><table><tr><th>Tarikh</th><th>Khat</th><th>Taka</th></tr>`+
-    mp.map(p=>`<tr><td>${p.date}</td><td>${esc(cName(p.cat))}</td><td>${tk(p.amount)}</td></tr>`).join('')+
-    `<tr><th colspan="2">Mot joma</th><th>${tk(sum(mp))}</th></tr></table>`;
-  }
-  return head+body+fundTable(month)+expTable(month)+'<p style="text-align:center"><small>Ei roshid auto-generated.</small></p>';
+function recHTML(p){
+  const m=mem(p.mem)||{name:'?'};
+  return `<h2 style="text-align:center">Room Calculator Receipt #${p.no}</h2>
+  <p>Name: <b>${esc(m.name)}</b><br>Date: ${p.date}<br>Amount received: <b>${tk(p.amount)}</b></p>
+  <h3>Deducted for</h3><table><tr><th>Bill</th><th>Amount</th></tr>`+
+  p.split.map(x=>`<tr><td>${esc(x.name)}</td><td>${tk(x.amount)}</td></tr>`).join('')+
+  `<tr><th>Total bills</th><th>${tk(sum(p.split.map(x=>x.amount)))}</th></tr></table>`+
+  (p.extra?`<p>Added to your room fund: <b>${tk(p.extra)}</b></p>`:'')+
+  (p.short?`<p style="color:#b91c1c">Short by: <b>${tk(p.short)}</b></p>`:'')+
+  `<div class="nb"><b>N.B.</b><br>Your room fund contribution: <b>${tk(fundOf(p.mem))}</b><br>Total room fund: <b>${tk(fundTotal())}</b></div>`;
 }
 
-async function makeRec(full){
-  const month=$('#rm').value, mid=$('#rmem').value;
-  $('#rc').innerHTML=buildRec(full,mid,month);
-  await document.fonts.ready;
+function showRec(id){
+  const p=S.pays.find(x=>x.id==id);
+  $('#modal').innerHTML=`<div class="modal"><div class="sheet"><div class="card">${recHTML(p)}</div>
+  <button class="wa" onclick="sendWA('${id}')">Send on WhatsApp</button>
+  <button onclick="sharePDF('${id}')">Share or save PDF</button>
+  <button class="gray" onclick="closeM()">Close</button></div></div>`;
+}
+
+async function makePDF(p){
+  $('#rc').innerHTML=recHTML(p);
   const canvas=await html2canvas($('#rc'),{scale:2,backgroundColor:'#fff'});
   const {jsPDF}=window.jspdf;
   const pdf=new jsPDF('p','mm','a4');
-  const w=210,pageH=297,h=canvas.height*w/canvas.width;
-  const img=canvas.toDataURL('image/jpeg',0.92);
-  let pos=0;
-  while(pos<h){ if(pos>0)pdf.addPage(); pdf.addImage(img,'JPEG',0,-pos,w,h); pos+=pageH; }
-  const name=(full?'full-report':'roshid-'+mName(mid).replace(/\s+/g,'-'))+(month?'-'+month:'')+'.pdf';
+  const w=210,h=canvas.height*w/canvas.width;
+  pdf.addImage(canvas.toDataURL('image/jpeg',0.92),'JPEG',0,0,w,Math.min(h,297));
+  return pdf;
+}
+async function sharePDF(id){
+  const p=S.pays.find(x=>x.id==id),m=mem(p.mem)||{name:'member'};
+  const pdf=await makePDF(p);
+  const name='receipt-'+p.no+'-'+m.name.replace(/\s+/g,'-')+'.pdf';
   const file=new File([pdf.output('blob')],name,{type:'application/pdf'});
   if(navigator.canShare&&navigator.canShare({files:[file]})){
-    try{await navigator.share({files:[file],title:name});return;}catch(e){}
+    try{await navigator.share({files:[file],title:name});return;}catch(e){if(e.name=='AbortError')return;}
   }
   pdf.save(name);
+}
+async function sendWA(id){
+  const p=S.pays.find(x=>x.id==id),m=mem(p.mem)||{};
+  if(!m.wa) return alert('No WhatsApp number saved for this member. Add it in Setup.');
+  const pdf=await makePDF(p);
+  const name='receipt-'+p.no+'.pdf';
+  const file=new File([pdf.output('blob')],name,{type:'application/pdf'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title:name,text:'Room Calculator receipt #'+p.no});return;}catch(e){if(e.name=='AbortError')return;}
+  }
+  pdf.save(name);
+  const txt='Receipt #'+p.no+': '+tk(p.amount)+' received. Your room fund: '+tk(fundOf(p.mem))+'. Total room fund: '+tk(fundTotal());
+  window.open('https://wa.me/'+m.wa+'?text='+encodeURIComponent(txt),'_blank');
 }
 
 render();
