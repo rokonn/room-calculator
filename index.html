@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="bn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Room Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:'Noto Sans Bengali',sans-serif;background:#f3f4f6;color:#111;padding-bottom:70px}
+header{background:#0f766e;color:#fff;padding:14px;font-weight:700;font-size:18px}
+main{padding:12px}
+.card{background:#fff;border-radius:12px;padding:12px;margin-bottom:10px;box-shadow:0 1px 3px #0002}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+input,select,button{font:inherit;padding:10px;border-radius:8px;border:1px solid #ccc;width:100%;margin:4px 0}
+button{background:#0f766e;color:#fff;border:0;font-weight:700}
+button.red{background:#dc2626;width:auto;padding:4px 10px}
+button.gray{background:#6b7280}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #ddd}
+nav button{background:none;color:#444;border-radius:0;margin:0;border:0;font-size:13px}
+nav button.on{color:#0f766e;border-top:3px solid #0f766e}
+.big{font-size:22px;font-weight:700}
+.g{color:#16a34a}.r{color:#dc2626}
+small{color:#666}
+#rc{position:fixed;left:-9999px;top:0;width:700px;background:#fff;padding:24px;color:#000}
+#rc table{width:100%;border-collapse:collapse;margin:8px 0}
+#rc th,#rc td{border:1px solid #999;padding:6px;text-align:left;font-size:14px}
+#rc th{background:#e5e7eb}
+#rc h2,#rc h3{margin:8px 0}
+</style></head><body>
+<header>🏠 Room Calculator</header>
+<main id="app"></main>
+<nav id="nav"></nav>
+<div id="rc"></div>
+<script>
+const $=s=>document.querySelector(s);
+let S=JSON.parse(localStorage.getItem('hisab')||'null')||{members:[],cats:[],pays:[],exps:[]};
+let tab='home';
+const save=()=>localStorage.setItem('hisab',JSON.stringify(S));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const today=()=>new Date().toISOString().slice(0,10);
+const tk=n=>'৳'+(Math.round(n*100)/100).toLocaleString('en-IN');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const mName=id=>(S.members.find(m=>m.id==id)||{name:'?'}).name;
+const cName=id=>(S.cats.find(c=>c.id==id)||{name:'?'}).name;
+const sum=a=>a.reduce((x,y)=>x+y.amount,0);
+const joma=c=>sum(S.pays.filter(p=>p.cat==c));
+const khoroch=c=>sum(S.exps.filter(e=>e.cat==c));
+const baki=c=>joma(c)-khoroch(c);
+const opts=(a)=>a.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
+const TABS=[['home','📊 Hisab'],['pay','➕ Joma'],['exp','💸 Khoroch'],['set','⚙️ Setup'],['rec','🧾 Roshid']];
+
+function render(){
+  $('#nav').innerHTML=TABS.map(t=>`<button class="${tab==t[0]?'on':''}" onclick="tab='${t[0]}';render()">${t[1]}</button>`).join('');
+  $('#app').innerHTML=({home:vHome,pay:vPay,exp:vExp,set:vSet,rec:vRec})[tab]();
+}
+
+function vHome(){
+  if(!S.cats.length) return '<div class="card">Age <b>Setup</b> e giye member ar khat add koro.</div>';
+  const tj=sum(S.pays),te=sum(S.exps);
+  return `<div class="card"><small>Mot joma</small><div class="big g">${tk(tj)}</div>
+  <small>Mot khoroch</small><div class="big r">${tk(te)}</div>
+  <small>Mot baki</small><div class="big">${tk(tj-te)}</div></div>`+
+  S.cats.map(c=>`<div class="card"><b>${esc(c.name)}</b>
+  <div class="row"><span>Joma</span><span class="g">${tk(joma(c.id))}</span></div>
+  <div class="row"><span>Khoroch</span><span class="r">${tk(khoroch(c.id))}</span></div>
+  <div class="row"><b>Baki (fund)</b><b>${tk(baki(c.id))}</b></div></div>`).join('');
+}
+
+function vPay(){
+  if(!S.members.length||!S.cats.length) return '<div class="card">Age Setup e member ar khat add koro.</div>';
+  return `<div class="card"><b>Notun joma</b>
+  <select id="pm">${opts(S.members)}</select>
+  <select id="pc">${opts(S.cats)}</select>
+  <input id="pa" type="number" placeholder="Taka">
+  <input id="pd" type="date" value="${today()}">
+  <button onclick="addPay()">Joma korho</button></div>
+  <div class="card"><b>Shesh joma gulo</b>`+
+  S.pays.slice().reverse().slice(0,30).map(p=>`<div class="row"><span>${p.date}<br><small>${esc(mName(p.mem))} • ${esc(cName(p.cat))}</small></span><span>${tk(p.amount)} <button class="red" onclick="del('pays','${p.id}')">✕</button></span></div><hr>`).join('')+'</div>';
+}
+function addPay(){
+  const a=+$('#pa').value; if(!a||a<=0) return alert('Taka likho');
+  S.pays.push({id:uid(),mem:$('#pm').value,cat:$('#pc').value,amount:a,date:$('#pd').value||today()});
+  save();render();
+}
+
+function vExp(){
+  if(!S.cats.length) return '<div class="card">Age Setup e khat add koro.</div>';
+  return `<div class="card"><b>Notun khoroch</b>
+  <select id="ec">${opts(S.cats)}</select>
+  <input id="ea" type="number" placeholder="Taka">
+  <input id="en" placeholder="Ki babod (jemon: bazar, bill)">
+  <input id="ed" type="date" value="${today()}">
+  <button onclick="addExp()">Khoroch likho</button></div>
+  <div class="card"><b>Shesh khoroch gulo</b>`+
+  S.exps.slice().reverse().slice(0,30).map(e=>`<div class="row"><span>${e.date}<br><small>${esc(cName(e.cat))} • ${esc(e.note||'')}</small></span><span>${tk(e.amount)} <button class="red" onclick="del('exps','${e.id}')">✕</button></span></div><hr>`).join('')+'</div>';
+}
+function addExp(){
+  const a=+$('#ea').value; if(!a||a<=0) return alert('Taka likho');
+  S.exps.push({id:uid(),cat:$('#ec').value,amount:a,note:$('#en').value,date:$('#ed').value||today()});
+  save();render();
+}
+
+function del(k,id){ if(!confirm('Sure?'))return; S[k]=S[k].filter(x=>x.id!=id); save(); render(); }
+
+function vSet(){
+  return `<div class="card"><b>Member</b>
+  <input id="nm" placeholder="Member er nam"><button onclick="addM()">Add member</button>`+
+  S.members.map(m=>`<div class="row"><span>${esc(m.name)}</span><button class="red" onclick="delM('${m.id}')">✕</button></div><hr>`).join('')+`</div>
+  <div class="card"><b>Khat (mess, boy, room fund, washroom fund...)</b>
+  <input id="nc" placeholder="Khat er nam"><button onclick="addC()">Add khat</button>`+
+  S.cats.map(c=>`<div class="row"><span>${esc(c.name)}</span><button class="red" onclick="delC('${c.id}')">✕</button></div><hr>`).join('')+`</div>
+  <div class="card"><b>Backup</b>
+  <button onclick="exportJ()">Backup download</button>
+  <input type="file" id="imp" accept=".json" onchange="importJ(this)"></div>`;
+}
+function addM(){const n=$('#nm').value.trim();if(!n)return;S.members.push({id:uid(),name:n});save();render();}
+function addC(){const n=$('#nc').value.trim();if(!n)return;S.cats.push({id:uid(),name:n});save();render();}
+function delM(id){if(!confirm('Member delete korle tar joma-o muche jabe. Sure?'))return;S.members=S.members.filter(x=>x.id!=id);S.pays=S.pays.filter(p=>p.mem!=id);save();render();}
+function delC(id){if(!confirm('Khat delete korle tar joma/khoroch-o muche jabe. Sure?'))return;S.cats=S.cats.filter(x=>x.id!=id);S.pays=S.pays.filter(p=>p.cat!=id);S.exps=S.exps.filter(e=>e.cat!=id);save();render();}
+function exportJ(){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));
+  a.download='hisab-backup-'+today()+'.json';a.click();
+}
+function importJ(el){
+  const f=el.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{try{S=JSON.parse(r.result);save();render();alert('Restore hoyeche')}catch(e){alert('File thik na')}};
+  r.readAsText(f);
+}
+
+function vRec(){
+  if(!S.members.length) return '<div class="card">Age member add koro.</div>';
+  return `<div class="card"><b>Roshid PDF</b>
+  <small>Mash (khali rakhle shob somoy)</small>
+  <input id="rm" type="month">
+  <select id="rmem">${opts(S.members)}</select>
+  <button onclick="makeRec(false)">Ei member er roshid PDF</button>
+  <button class="gray" onclick="makeRec(true)">Shobar full report PDF</button></div>`;
+}
+
+function fundTable(month){
+  return `<h3>Fund obostha (shob somoy porjonto)</h3><table><tr><th>Khat</th><th>Joma</th><th>Khoroch</th><th>Baki</th></tr>`+
+  S.cats.map(c=>`<tr><td>${esc(c.name)}</td><td>${tk(joma(c.id))}</td><td>${tk(khoroch(c.id))}</td><td><b>${tk(baki(c.id))}</b></td></tr>`).join('')+'</table>';
+}
+function expTable(month){
+  const e=S.exps.filter(x=>!month||x.date.startsWith(month)).sort((a,b)=>a.date<b.date?-1:1);
+  if(!e.length) return '';
+  return `<h3>Khoroch er talika</h3><table><tr><th>Tarikh</th><th>Khat</th><th>Bibaron</th><th>Taka</th></tr>`+
+  e.map(x=>`<tr><td>${x.date}</td><td>${esc(cName(x.cat))}</td><td>${esc(x.note||'')}</td><td>${tk(x.amount)}</td></tr>`).join('')+
+  `<tr><th colspan="3">Mot</th><th>${tk(sum(e))}</th></tr></table>`;
+}
+
+function buildRec(full,mid,month){
+  const head=`<h2 style="text-align:center">🏠 Room Calculator ${full?'Full Report':'Roshid'}</h2>
+  <p>Tarikh: ${today()} ${month?'• Mash: '+month:''}</p>`;
+  let body='';
+  if(full){
+    const P=S.pays.filter(p=>!month||p.date.startsWith(month));
+    body=`<h3>Member wise joma</h3><table><tr><th>Member</th>${S.cats.map(c=>`<th>${esc(c.name)}</th>`).join('')}<th>Mot</th></tr>`+
+    S.members.map(m=>{
+      const mp=P.filter(p=>p.mem==m.id);
+      return `<tr><td>${esc(m.name)}</td>${S.cats.map(c=>`<td>${tk(sum(mp.filter(p=>p.cat==c.id)))}</td>`).join('')}<td><b>${tk(sum(mp))}</b></td></tr>`;
+    }).join('')+'</table>';
+  } else {
+    const mp=S.pays.filter(p=>p.mem==mid&&(!month||p.date.startsWith(month))).sort((a,b)=>a.date<b.date?-1:1);
+    body=`<p><b>Nam: ${esc(mName(mid))}</b></p><h3>Tomar joma</h3><table><tr><th>Tarikh</th><th>Khat</th><th>Taka</th></tr>`+
+    mp.map(p=>`<tr><td>${p.date}</td><td>${esc(cName(p.cat))}</td><td>${tk(p.amount)}</td></tr>`).join('')+
+    `<tr><th colspan="2">Mot joma</th><th>${tk(sum(mp))}</th></tr></table>`;
+  }
+  return head+body+fundTable(month)+expTable(month)+'<p style="text-align:center"><small>Ei roshid auto-generated.</small></p>';
+}
+
+async function makeRec(full){
+  const month=$('#rm').value, mid=$('#rmem').value;
+  $('#rc').innerHTML=buildRec(full,mid,month);
+  await document.fonts.ready;
+  const canvas=await html2canvas($('#rc'),{scale:2,backgroundColor:'#fff'});
+  const {jsPDF}=window.jspdf;
+  const pdf=new jsPDF('p','mm','a4');
+  const w=210,pageH=297,h=canvas.height*w/canvas.width;
+  const img=canvas.toDataURL('image/jpeg',0.92);
+  let pos=0;
+  while(pos<h){ if(pos>0)pdf.addPage(); pdf.addImage(img,'JPEG',0,-pos,w,h); pos+=pageH; }
+  const name=(full?'full-report':'roshid-'+mName(mid).replace(/\s+/g,'-'))+(month?'-'+month:'')+'.pdf';
+  const file=new File([pdf.output('blob')],name,{type:'application/pdf'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title:name});return;}catch(e){}
+  }
+  pdf.save(name);
+}
+
+render();
+</script></body></html>
