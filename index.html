@@ -95,44 +95,92 @@ function isPaid(m){
   if(!last) return false;
   return S.bills.every(b=>last.split.some(x=>x.bid==b.id));
 }
-const $=s=>document.querySelector(s);
-let S=JSON.parse(localStorage.getItem('rcalc3')||'null')||JSON.parse(localStorage.getItem('rcalc')||'null')||{members:[],bills:[],pays:[],rcpt:0};
-S.exps=S.exps||[];S.items=S.items||[];S.bills.forEach(b=>{b.fund=b.fund||'none'});
-let tab='home';
-const save=()=>localStorage.setItem('rcalc3',JSON.stringify(S));
-const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const today=()=>new Date().toISOString().slice(0,10);
-const tk=n=>'Tk '+(Math.round(n*100)/100).toLocaleString('en-IN');
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const sum=a=>a.reduce((x,y)=>x+y,0);
-const mem=id=>S.members.find(m=>m.id==id);
-const billsTotal=()=>sum(S.bills.map(b=>b.amount));
-const FN={room:'Room Fund',wash:'Washroom Fund'};
-
-// A payment stores which bills were ticked with their price and fund at that time.
-// split = [{bid,name,amount,fund}] ; extra = paid minus ticked bills, goes to Room Fund.
-const paidTotal=m=>sum(S.pays.filter(p=>p.mem==m).map(p=>p.amount));
-const fundOf=m=>sum(S.pays.filter(p=>p.mem==m).map(p=>p.extra));
-
-// Money that came IN to a fund = ticked bills routed to that fund, plus extra for Room Fund.
-function fundIn(f){
-  let t=0;
-  S.pays.forEach(p=>{
-    p.split.forEach(x=>{ if((x.fund||'none')==f) t+=x.amount; });
-    if(f=='room') t+=p.extra;
-  });
-  return t;
+const TABS=[['home','Home'],['bills','Bills'],['room','Room Fund'],['wash','Washroom'],['rec','Receipts']];
+function render(){
+  $('#nav').innerHTML=TABS.map(t=>`<button class="${tab==t[0]?'on':''}" onclick="tab='${t[0]}';render()">${t[1]}</button>`).join('');
+  $('#fab').style.display=(tab=='home'||tab=='bills')?'block':'none';
+  $('#app').innerHTML=({home:vHome,bills:vBills,room:()=>vFund('room'),wash:()=>vFund('wash'),rec:vRec})[tab]();
 }
-const fundOut=f=>sum(S.exps.filter(e=>e.fund==f).map(e=>e.total));
-const fundBal=f=>fundIn(f)-fundOut(f);
-
-// Green when the latest payment covers every bill that exists now.
-function isPaid(m){
-  if(!S.bills.length) return false;
-  const last=S.pays.filter(p=>p.mem==m).slice(-1)[0];
-  if(!last) return false;
-  return S.bills.every(b=>last.split.some(x=>x.bid==b.id));
+function fundCards(){
+  return `<div class="fundbox">
+  <div class="fund room" onclick="tab='room';render()"><small>Room Fund</small><div class="big">${tk(fundBal('room'))}</div></div>
+  <div class="fund wash" onclick="tab='wash';render()"><small>Washroom Fund</small><div class="big">${tk(fundBal('wash'))}</div></div></div>`;
 }
+
+function vHome(){
+  if(!S.members.length) return fundCards()+'<div class="card">Tap the + button to add your first member and bills.</div>';
+  return fundCards()+S.members.map(m=>`<div class="card" onclick="openPay('${m.id}')"><div class="row">
+  <b>${esc(m.name)}<span class="dot ${isPaid(m.id)?'g':'r'}"></span></b>
+  <span>Fund share: <b>${tk(fundOf(m.id))}</b></span></div></div>`).join('')+
+  '<small>Tap a member to record a payment.</small>';
+}
+
+function fundSelect(id,val){
+  return `<select id="${id}"><option value="none" ${val=='none'?'selected':''}>No fund</option><option value="room" ${val=='room'?'selected':''}>Room Fund</option><option value="wash" ${val=='wash'?'selected':''}>Washroom Fund</option></select>`;
+}
+function vBills(){
+  return `<div class="card"><b>Bills</b><small> (what each member pays for)</small>`+
+  S.bills.map(b=>`<div class="card"><div class="row"><b>${esc(b.name)}</b><button class="red" onclick="delBill('${b.id}')">x</button></div>
+  <div class="two"><input type="number" value="${b.amount}" onchange="editBill('${b.id}',this.value)">
+  <select onchange="editBillFund('${b.id}',this.value)"><option value="none" ${b.fund=='none'?'selected':''}>No fund</option><option value="room" ${b.fund=='room'?'selected':''}>Room Fund</option><option value="wash" ${b.fund=='wash'?'selected':''}>Washroom Fund</option></select></div></div>`).join('')+
+  `<div class="row"><b>Total per member</b><b>${tk(billsTotal())}</b></div></div>
+  <small>Changing a price only affects new payments. Old receipts stay as they were.</small>`;
+}
+function editBill(id,v){S.bills.find(x=>x.id==id).amount=+v||0;save();render();}
+function editBillFund(id,v){S.bills.find(x=>x.id==id).fund=v;save();render();}
+function delBill(id){if(!confirm('Delete this bill?'))return;S.bills=S.bills.filter(b=>b.id!=id);save();render();}
+
+// plus button menu
+function openPlus(){
+  $('#modal').innerHTML=`<div class="modal" onclick="if(event.target==this)closeM()"><div class="sheet">
+  <b>Add</b>
+  <button onclick="openAddMember()">Add member</button>
+  <button onclick="openAddBill()">Add bill</button>
+  <button class="gray" onclick="openBackup()">Backup and restore</button>
+  <button class="gray" onclick="closeM()">Close</button></div></div>`;
+}
+function openAddMember(){
+  $('#modal').innerHTML=`<div class="modal"><div class="sheet"><b>Add member</b>
+  <input id="nm" placeholder="Member name">
+  <input id="nw" type="tel" placeholder="WhatsApp number with country code, e.g. 8801XXXXXXXXX">
+  <button onclick="addM()">Save member</button><button class="gray" onclick="closeM()">Cancel</button></div></div>`;
+}
+function addM(){
+  const n=$('#nm').value.trim();if(!n)return;
+  S.members.push({id:uid(),name:n,wa:$('#nw').value.replace(/\D/g,'')});save();closeM();render();
+}
+function openAddBill(){
+  $('#modal').innerHTML=`<div class="modal"><div class="sheet"><b>Add bill</b>
+  <div class="two"><input id="bn" placeholder="Bill name (e.g. Mess)"><input id="ba" type="number" placeholder="Tk"></div>
+  <small>Which fund does this bill feed?</small>${fundSelect('bf','none')}
+  <button onclick="addBill()">Save bill</button><button class="gray" onclick="closeM()">Cancel</button></div></div>`;
+}
+function addBill(){
+  const n=$('#bn').value.trim(),a=+$('#ba').value;
+  if(!n||!(a>=0)) return alert('Enter bill name and amount');
+  S.bills.push({id:uid(),name:n,amount:a,fund:$('#bf').value});save();closeM();render();
+}
+function openBackup(){
+  $('#modal').innerHTML=`<div class="modal"><div class="sheet"><b>Backup</b>
+  <button onclick="exportJ()">Save backup file</button>
+  <small>Restore from a backup file</small><input type="file" accept=".json" onchange="importJ(this)">
+  <button class="gray" onclick="closeM()">Close</button></div></div>`;
+}
+async function exportJ(){
+  const blob=new Blob([JSON.stringify(S)],{type:'application/json'});
+  const name='room-calculator-backup-'+today()+'.json';
+  if(window.showSaveFilePicker){
+    try{const h=await showSaveFilePicker({suggestedName:name});const w=await h.createWritable();await w.write(blob);await w.close();return;}catch(e){if(e.name=='AbortError')return;}
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
+}
+function importJ(el){
+  const f=el.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{try{S=JSON.parse(r.result);S.exps=S.exps||[];save();closeM();render();alert('Restored')}catch(e){alert('Invalid file')}};
+  r.readAsText(f);
+}
+function closeM(){$('#modal').innerHTML='';}
 function vFund(f){
   const ex=S.exps.filter(e=>e.fund==f).slice().reverse();
   return `<div class="fund ${f}" style="margin-bottom:12px"><small>${FN[f]} balance</small><div class="big">${tk(fundBal(f))}</div>
