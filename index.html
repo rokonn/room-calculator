@@ -342,4 +342,38 @@ async function sendWA(kind,id){
 }
 
 render();
+
+// ---- Add-on: hold to delete member, clear all data ----
+let holdT=null;
+function holdStart(id){holdT=setTimeout(()=>{holdT=null;delMember(id);},700);}
+function holdEnd(){if(holdT){clearTimeout(holdT);holdT=null;}}
+function delMember(id){
+  const m=mem(id);if(!m)return;
+  if(!confirm('Delete '+m.name+' and all their payments? This cannot be undone.'))return;
+  S.members=S.members.filter(x=>x.id!=id);
+  S.pays=S.pays.filter(p=>p.mem!=id);
+  save();render();
+}
+function clearAll(){
+  if(!confirm('Delete ALL members, bills, payments and expenses?'))return;
+  if(!confirm('Really sure? Save a backup first if you need it.'))return;
+  S={members:[],bills:[],pays:[],exps:[],items:[],rcpt:0};
+  save();closeM();render();
+}
+function vHome(){
+  if(!S.members.length) return fundCards()+'<div class="card">Tap the + button to add your first member and bills.</div>';
+  return fundCards()+S.members.map(m=>`<div class="card" onclick="openPay('${m.id}')" ontouchstart="holdStart('${m.id}')" ontouchend="holdEnd()" ontouchmove="holdEnd()" oncontextmenu="return false"><div class="row">
+  <b>${esc(m.name)}<span class="dot ${isPaid(m.id)?'g':'r'}"></span></b>
+  <span>Fund share: <b>${tk(fundOf(m.id))}</b></span></div></div>`).join('')+
+  '<small>Tap a member to record a payment. Press and hold to delete.</small>';
+}
+function openBackup(){
+  $('#modal').innerHTML=`<div class="modal"><div class="sheet"><b>Backup</b>
+  <button onclick="exportJ()">Save backup file</button>
+  <small>Restore from a backup file</small><input type="file" accept=".json" onchange="importJ(this)">
+  <hr><b>Danger zone</b>
+  <button class="red" style="width:100%" onclick="clearAll()">Clear all data</button>
+  <button class="gray" onclick="closeM()">Close</button></div></div>`;
+}
+render();
 </script></body></html>
