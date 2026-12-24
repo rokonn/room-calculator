@@ -376,4 +376,93 @@ function openBackup(){
   <button class="gray" onclick="closeM()">Close</button></div></div>`;
 }
 render();
+
+// ---- Add-on: item x price x quantity, delete receipts ----
+let expFund='room';
+const num=n=>Math.round(n*100)/100;
+function lineAmt(l){return num((+l.qty||0)*(+l.price||0));}
+function expTotal(){return sum(expLines.map(lineAmt));}
+function openExp(f){expFund=f;expLines=[];drawExp(f);}
+function tbHTML(){
+  const t=expTotal(),bal=fundBal(expFund);
+  return `<div class="row"><b>Grand total</b><b>${tk(t)}</b></div>
+  <div class="row"><small>Balance now</small><small>${tk(bal)}</small></div>
+  <div class="row"><small>Balance after</small><small class="${bal-t<0?'r':''}">${tk(bal-t)}</small></div>`;
+}
+function setLine(i,k,v){
+  expLines[i][k]=v===''?0:+v;
+  $('#la'+i).textContent=tk(lineAmt(expLines[i]));
+  $('#tb').innerHTML=tbHTML();
+}
+function pushItem(n,p,q){
+  const ex=expLines.find(l=>l.name.toLowerCase()==n.toLowerCase()&&l.price==p);
+  if(ex) ex.qty=num(ex.qty+q); else expLines.push({name:n,price:p,qty:q});
+  const s=S.items.find(i=>i.name.toLowerCase()==n.toLowerCase());
+  if(s) s.amount=p; else S.items.push({id:uid(),name:n,amount:p});
+  save();
+}
+function addSaved(id){const i=S.items.find(x=>x.id==id);if(i){pushItem(i.name,i.amount,1);drawExp(expFund);}}
+function delSaved(id){S.items=S.items.filter(i=>i.id!=id);save();drawExp(expFund);}
+function addLine(){
+  const n=$('#en').value.trim(),p=+$('#ea').value,q=+$('#eq').value||1;
+  if(!n||$('#ea').value===''||!(p>=0)) return alert('Enter item name and price of one piece');
+  pushItem(n,p,q);drawExp(expFund);
+}
+function drawExp(f){
+  expFund=f;
+  const dv=($('#ed')||{}).value||today();
+  const chips=S.items.map(i=>`<span style="display:inline-flex;align-items:center"><button class="gray" style="width:auto;padding:6px 10px;margin:3px 0" onclick="addSaved('${i.id}')">${esc(i.name)} ${tk(i.amount)}</button><button class="red" style="padding:6px 9px;margin:3px 6px 3px 2px" onclick="delSaved('${i.id}')">x</button></span>`).join('');
+  const lines=expLines.map((l,i)=>`<div class="card" style="padding:10px"><div class="row"><b>${esc(l.name)}</b><button class="red" onclick="expLines.splice(${i},1);drawExp(expFund)">x</button></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;align-items:end">
+  <div><small>Price (1 pc)</small><input type="number" step="any" inputmode="decimal" value="${l.price}" oninput="setLine(${i},'price',this.value)"></div>
+  <div><small>Quantity</small><input type="number" step="any" inputmode="decimal" value="${l.qty}" oninput="setLine(${i},'qty',this.value)"></div>
+  <div><small>Total</small><br><b id="la${i}">${tk(lineAmt(l))}</b></div></div></div>`).join('');
+  $('#modal').innerHTML=`<div class="modal"><div class="sheet"><b>New expense from ${FN[f]}</b>
+  <input id="ed" type="date" value="${dv}">
+  ${chips?`<small>Saved items (tap again to add one more)</small><div>${chips}</div>`:''}
+  <small>New item</small>
+  <input id="en" placeholder="Item name (e.g. Hand wash)">
+  <div class="two"><input id="ea" type="number" step="any" inputmode="decimal" placeholder="Price of 1 piece"><input id="eq" type="number" step="any" inputmode="decimal" placeholder="Qty" value="1"></div>
+  <button class="gray" onclick="addLine()">Add item</button>
+  <b>Items</b>${lines||'<br><small>Nothing added yet.</small>'}
+  <div class="card" id="tb">${tbHTML()}</div>
+  <button onclick="saveExp('${f}')">Save expense and make receipt</button>
+  <button class="gray" onclick="closeM()">Cancel</button></div></div>`;
+}
+function saveExp(f){
+  if(!expLines.length) return alert('Add at least one item');
+  const lines=expLines.map(l=>({name:l.name,qty:l.qty,price:l.price,amount:lineAmt(l)}));
+  const e={id:uid(),no:++S.rcpt,fund:f,date:$('#ed').value||today(),lines:lines,total:sum(lines.map(l=>l.amount))};
+  S.exps.push(e);save();closeM();render();showExpRec(e.id);
+}
+function expHTML(e){
+  const q=n=>Number.isInteger(n)?n:num(n);
+  return `<h2 style="text-align:center">${FN[e.fund]} Expense Receipt #${e.no}</h2>
+  <p>Date: ${e.date}</p><table><tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th></tr>`+
+  e.lines.map(l=>`<tr><td>${esc(l.name)}</td><td>${l.qty!=null?q(l.qty):'-'}</td><td>${l.price!=null?tk(l.price):'-'}</td><td>${tk(l.amount)}</td></tr>`).join('')+
+  `<tr><th colspan="3">Total spent</th><th>${tk(e.total)}</th></tr></table>
+  <div class="nb"><b>${FN[e.fund]}</b><br>Total collected: <b>${tk(fundIn(e.fund))}</b><br>Total spent: <b>${tk(fundOut(e.fund))}</b><br>Remaining: <b>${tk(fundBal(e.fund))}</b></div>`;
+}
+function delRec(k,id){
+  if(!confirm('Delete this receipt? Fund balances will change.'))return;
+  if(k=='p') S.pays=S.pays.filter(x=>x.id!=id); else S.exps=S.exps.filter(x=>x.id!=id);
+  save();closeM();render();
+}
+function showRec(id){
+  const p=S.pays.find(x=>x.id==id);
+  $('#modal').innerHTML=`<div class="modal"><div class="sheet"><div class="card">${recHTML(p)}</div>
+  <button class="wa" onclick="sendWA('p','${id}')">Send on WhatsApp</button>
+  <button onclick="sharePDF('p','${id}')">Share or save PDF</button>
+  <button class="red" style="width:100%" onclick="delRec('p','${id}')">Delete this receipt</button>
+  <button class="gray" onclick="closeM()">Close</button></div></div>`;
+}
+function showExpRec(id){
+  const e=S.exps.find(x=>x.id==id);
+  $('#modal').innerHTML=`<div class="modal"><div class="sheet"><div class="card">${expHTML(e)}</div>
+  <button class="wa" onclick="sendWA('e','${id}')">Share on WhatsApp</button>
+  <button onclick="sharePDF('e','${id}')">Share or save PDF</button>
+  <button class="red" style="width:100%" onclick="delRec('e','${id}')">Delete this receipt</button>
+  <button class="gray" onclick="closeM()">Close</button></div></div>`;
+}
+render();
 </script></body></html>
